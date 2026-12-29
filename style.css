@@ -60,3 +60,5 @@ ol{padding-left:1.3em;margin:0}li+li{margin-top:10px}
 .hero{width:120px;height:120px;display:block;margin:12vh 0 24px -8px}
 #alert{position:fixed;inset:auto 16px calc(72px + env(safe-area-inset-bottom));z-index:2;background:var(--bad);color:var(--bg);border-radius:12px;padding:14px 16px;max-width:648px;margin:auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+input[type=search]:focus-visible{outline-offset:-3px}
+h2+.entry,.soft+.entry{margin-top:12px}
