@@ -1,6 +1,6 @@
 // Keeps the app itself on the phone so it opens offline. Entries are never in this cache.
 // Change VERSION whenever any file below changes, or phones keep the old one.
-const VERSION = 'journal-shell-1';
+const VERSION = 'journal-shell-2';
 const FILES = ['./', 'style.css', 'app.js', 'store.js', 'lib.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

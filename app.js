@@ -24,9 +24,8 @@ const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
 
 // The sun fills as the day's words approach the goal.
 let suns = 0;
+const s = (tag, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 function sun(words, rays = false) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const s = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   const id = `sun${suns++}`;
   const svg = s('svg', { viewBox: rays ? '-24 -24 48 48' : '-16 -16 32 32', 'aria-hidden': 'true' });
   const clip = s('clipPath', { id });
@@ -43,6 +42,19 @@ function sun(words, rays = false) {
     svg.classList.toggle('done', n >= L.GOAL);
   };
   svg.set(words);
+  return svg;
+}
+
+// Sits behind the number on a birthday, in front of that day's sun.
+function cake() {
+  const svg = s('svg', { viewBox: '0 0 42 42', 'aria-hidden': 'true' });
+  const p = (d, cls) => s('path', { d, class: cls });
+  svg.append(
+    p('M21 1.5c2.6 3 2.6 6 0 6s-2.6-3 0-6z', 'flame'),
+    p('M19.7 8h2.6v6h-2.6z', 'candle'),
+    p('M6 17a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v17H6z', 'sponge'),
+    p('M6 17a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v2.5c0 3.6-5 3.6-5 0 0 3-5 3-5 0 0 3.6-5 3.6-5 0 0 3-5 3-5 0 0 3.6-5 3.6-5 0 0 3-5 3-5 0z', 'icing'),
+    p('M3 34h36a3 3 0 0 1-3 3.5H6A3 3 0 0 1 3 34z', 'plate'));
   return svg;
 }
 
@@ -122,24 +134,26 @@ const entryButton = (e, title, body) => h('button', { className: 'entry', onclic
 function backView({ year, month }) {
   const today = L.dayKey();
   const cells = L.monthCells(year, month);
+  const birthday = store.birthday();
   const thisMonth = today.startsWith(cells.at(-1).slice(0, 7));
   const move = (n) => { const d = new Date(year, month + n, 1); go({ name: 'back', year: d.getFullYear(), month: d.getMonth() }); };
   const grid = h('div', { className: 'month' }, ...cells.map((key) => {
     if (!key) return h('i');
     const e = store.get(key);
     const n = e ? L.countWords(e.text) : 0;
+    const party = key.slice(5) === birthday;
     const state = !e ? 'nothing written' : n >= L.GOAL ? 'done' : `unfinished, ${plural(n, 'word')}`;
     return h('button', {
-      className: [n >= L.GOAL && 'full', key === today && 'now'].filter(Boolean).join(' '),
-      disabled: key > today, 'aria-label': `${long(key)}, ${state}`,
+      className: [n >= L.GOAL && 'full', key === today && 'now', party && 'party'].filter(Boolean).join(' '),
+      disabled: key > today, 'aria-label': `${long(key)}, ${party ? 'your birthday, ' : ''}${state}`,
       onclick: () => go({ name: 'day', date: key }),
-    }, e ? sun(n) : null, h('span', { textContent: Number(key.slice(8)) }));
+    }, e ? sun(n) : null, party ? cake() : null, h('span', { textContent: Number(key.slice(8)) }));
   }));
   const weekday = (i) => new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }); // 1 Jan 2023 was a Sunday
   const past = L.onThisDay(store.all(), today);
   return [
     h('header', {}, h('h1', { textContent: new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) }),
-      h('button', { className: 'text', textContent: 'Backup', onclick: () => go({ name: 'backup' }) })),
+      h('button', { className: 'text', textContent: 'Settings', onclick: () => go({ name: 'backup' }) })),
     h('div', { className: 'steps' }, h('button', { textContent: '‹ Month before', onclick: () => move(-1) }), h('button', { textContent: 'Month after ›', disabled: thisMonth, onclick: () => move(1) })),
     h('div', { className: 'week', 'aria-hidden': 'true' }, ...Array.from({ length: 7 }, (_, i) => h('span', { textContent: weekday(i) }))),
     grid,
@@ -186,15 +200,18 @@ function backupView() {
     if (!file) return;
     plan.replaceChildren();
     try {
-      const p = L.planRestore(store.all(), L.readBackup(await file.text()));
+      const json = await file.text();
+      const p = L.planRestore(store.all(), L.readBackup(json));
+      // A birthday already set here wins over the one in the file.
+      const birthday = store.birthday() ? null : L.readBirthday(json);
       const list = [...p.added, ...p.updated];
-      if (!list.length) { note.textContent = 'Everything in that backup is already here.'; return; }
+      if (!list.length && !birthday) { note.textContent = 'Everything in that backup is already here.'; return; }
       note.textContent = '';
       plan.replaceChildren(
-        h('p', { textContent: `This will add ${plural(p.added.length, 'day')} and replace ${plural(p.updated.length, 'day')} with a newer version. ${p.kept ? `${plural(p.kept, 'day')} will stay as they are.` : ''}` }),
+        h('p', { textContent: `This will add ${plural(p.added.length, 'day')} and replace ${plural(p.updated.length, 'day')} with a newer version. ${p.kept ? `${plural(p.kept, 'day')} will stay as they are.` : ''}${birthday ? ' It will also bring back your birthday.' : ''}` }),
         h('div', { className: 'row' },
           h('button', { className: 'primary', textContent: 'Restore', async onclick() {
-            try { await store.write(list); plan.replaceChildren(); note.textContent = `Restored ${plural(list.length, 'day')}.`; }
+            try { await store.write(list); if (birthday) store.setBirthday(birthday); go({ name: 'backup' }); view.querySelector('[role=status]').textContent = `Restored ${plural(list.length, 'day')}.`; }
             catch { note.textContent = 'The restore did not finish. Please try again.'; }
           } }),
           h('button', { className: 'second', textContent: 'Cancel', onclick: () => plan.replaceChildren() })));
@@ -203,7 +220,7 @@ function backupView() {
 
   async function save() {
     const at = Date.now();
-    const json = L.makeBackup(store.all());
+    const json = L.makeBackup(store.all(), new Date(), store.birthday());
     const name = `journal-backup-${L.dayKey()}`;
     const files = [new File([json], `${name}.json`, { type: 'application/json' }), new File([json], `${name}.txt`, { type: 'text/plain' })];
     const file = files.find((f) => navigator.canShare?.({ files: [f] }));
@@ -222,8 +239,9 @@ function backupView() {
   }
 
   return [
-    h('header', {}, h('h1', { textContent: 'Backup' }), h('button', { className: 'text', textContent: 'Done', onclick: () => go(monthOf(L.dayKey())) })),
+    h('header', {}, h('h1', { textContent: 'Settings' }), h('button', { className: 'text', textContent: 'Done', onclick: () => go(monthOf(L.dayKey())) })),
     h('div', { className: 'stack' },
+      h('h2', { textContent: 'Backup' }),
       h('p', { textContent: 'Your entries are kept only on this device. If you lose it, or delete the app, a backup is the only way to get them back.' }),
       h('p', { className: 'soft', textContent: `${plural(entries.length, 'day')} written. ${last ? `Last backup ${new Date(last).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}.` : 'No backup yet.'}` }),
       h('button', { id: 'backup-now', className: 'primary', textContent: 'Back up now', disabled: !entries.length, onclick: save }),
@@ -231,8 +249,31 @@ function backupView() {
       h('h2', { textContent: 'Restore' }),
       h('p', { textContent: 'Restoring adds missing days and newer versions. It never deletes a day.' }),
       h('button', { className: 'second', textContent: 'Choose a backup file', onclick: () => picker.click() }),
-      picker, plan, note),
+      picker, plan, note,
+      h('h2', { textContent: 'Birthday' }),
+      h('p', { textContent: 'Puts a cake behind this day in the calendar every year. The date is kept only on this device and in your backups.' }),
+      birthdayPicker()),
   ];
+}
+
+function birthdayPicker() {
+  const [m, d] = (store.birthday() ?? '-').split('-');
+  const two = (n) => String(n).padStart(2, '0');
+  const month = h('select', { id: 'birthday-month', 'aria-label': 'Birthday month' }, h('option', { value: '', textContent: 'No birthday' }),
+    ...Array.from({ length: 12 }, (_, i) => h('option', { value: two(i + 1), textContent: new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' }) })));
+  const day = h('select', { id: 'birthday-day', 'aria-label': 'Birthday day' });
+  const fill = (keep) => {
+    const max = month.value ? L.daysIn(Number(month.value)) : 0;
+    day.hidden = !max;
+    day.replaceChildren(...Array.from({ length: max }, (_, i) => h('option', { value: two(i + 1), textContent: i + 1 })));
+    if (max) day.value = two(Math.min(max, Number(keep) || 1));
+  };
+  const save = () => store.setBirthday(month.value && `${month.value}-${day.value}`);
+  month.value = m;
+  fill(d);
+  month.addEventListener('change', () => { fill(day.value); save(); });
+  day.addEventListener('change', save);
+  return h('div', { className: 'row' }, month, day);
 }
 
 /* ---------- getting around ---------- */

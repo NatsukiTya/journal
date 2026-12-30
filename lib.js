@@ -88,8 +88,12 @@ function snippet(text, hits) {
   return parts;
 }
 
-export const makeBackup = (entries, now = new Date()) => JSON.stringify({
-  app: 'journal', version: 1, exportedAt: now.toISOString(),
+// A yearly date, MM-DD. 2000 is a leap year, so 02-29 is allowed.
+export const isYearDay = (v) => typeof v === 'string' && isDayKey(`2000-${v}`);
+export const daysIn = (month) => new Date(2000, month, 0).getDate(); // month is 1-based
+
+export const makeBackup = (entries, now = new Date(), birthday = null) => JSON.stringify({
+  app: 'journal', version: 1, exportedAt: now.toISOString(), ...(birthday && { birthday }),
   entries: [...entries].sort((a, b) => a.date.localeCompare(b.date)),
 }, null, 2);
 
@@ -102,6 +106,11 @@ export function readBackup(json) {
     if (!isDayKey(e?.date) || typeof e.text !== 'string' || !e.text.trim() || !Number.isFinite(e.updatedAt)) throw new Error('That backup is damaged, so nothing was restored.');
     return { date: e.date, text: e.text, updatedAt: e.updatedAt };
   });
+}
+
+export function readBirthday(json) { // call after readBackup has accepted the file
+  const { birthday } = JSON.parse(json);
+  return isYearDay(birthday) ? birthday : null;
 }
 
 // A restore only adds days or replaces an older version of a day. It never deletes.

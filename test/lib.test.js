@@ -43,3 +43,11 @@ test('restore keeps the newest version and never deletes', () => {
   const p = L.planRestore([e('2027-01-01', 'new', 9), e('2027-01-02', 'old', 1), e('2027-01-03', 'mine')], [e('2027-01-01', 'stale', 2), e('2027-01-02', 'newer', 5), e('2027-01-04', 'add')]);
   assert.deepEqual([p.added.map((x) => x.date), p.updated.map((x) => x.date), p.kept], [['2027-01-04'], ['2027-01-02'], 1]);
 });
+test('birthday travels in a backup, and older backups still work', () => {
+  assert.equal(L.isYearDay('02-29'), true);
+  assert.equal(L.isYearDay('04-31'), false);
+  assert.equal(L.daysIn(4), 30);
+  assert.equal(L.readBirthday(L.makeBackup([], new Date(), '04-05')), '04-05');
+  assert.equal(L.readBirthday(L.makeBackup([])), null);
+  assert.equal(L.readBirthday('{"birthday":"04-31"}'), null);
+});

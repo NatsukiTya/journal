@@ -45,6 +45,10 @@ textarea::placeholder,input::placeholder{color:var(--soft);opacity:1}
 .month .full{color:var(--on-sun);font-weight:600}
 .month .now span{font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .month button:disabled{color:var(--soft);opacity:.45}
+.month .party,.month .party:disabled{color:#2b1d40;font-weight:700;opacity:1}
+.month .party span{top:5px;font-size:15px}
+.flame{fill:#ff8a1f}.candle{fill:#5aa9e6}.sponge{fill:#ffd9e2}.icing{fill:#ff86a8}.plate{fill:#b9a8d6}
+select{min-height:50px;border:0;border-radius:12px;background:var(--bar);color:var(--ink);padding:0 16px;font:inherit}
 .key{margin:14px 0 36px;font-size:15px}
 .entry{display:block;width:100%;text-align:start;padding:14px 0;border-top:1px solid var(--line)}
 .entry b{display:block;font-weight:600}

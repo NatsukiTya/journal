@@ -53,6 +53,11 @@ export async function write(list) {
   } catch { /* nothing to clear */ }
 }
 
+// The birthday is kept on the phone like the entries, never in the app's public code.
+const BIRTHDAY = 'journal-birthday';
+export const birthday = () => localStorage.getItem(BIRTHDAY);
+export const setBirthday = (v) => (v ? localStorage.setItem(BIRTHDAY, v) : localStorage.removeItem(BIRTHDAY));
+
 const BACKUP = 'journal-last-backup';
 export const lastBackup = () => Number(localStorage.getItem(BACKUP)) || 0;
 export const markBackup = (t) => localStorage.setItem(BACKUP, String(t));
